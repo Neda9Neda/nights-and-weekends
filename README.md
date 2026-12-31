@@ -1,4 +1,4 @@
-# Neda Vacheva — product work, in public
+# Neda Vacheva: product work, in public
 
 Hi there, I'm Neda!
 
@@ -12,7 +12,7 @@ I also share each project’s write-up, what I built, who it’s for, how it wor
 
 ## Projects
 
-### 🚀 [ActionPilot](./actionpilot) — Turning messy emails into actions
+### 🚀 [ActionPilot](./actionpilot): Turning messy emails into actions
 
 🏆 **Top 5 of 350 teams** at the AI Agent Buildathon, and featured on [Product Compass](https://go.productcompass.pm/gallery/9338100b-3a28-4c7b-817f-09a6cd4005bc).
 
@@ -20,7 +20,7 @@ An AI execution layer on top of email, it turns messy emails into clear next ste
 
 Email summarizers help you read faster; ActionPilot creates execution artifacts (tasks, follow-ups, reminders) and drives follow-through.
 
-**Core hypothesis:** email is high-frequency, high-fragmentation work — and the “cost” isn’t reading, it’s turning messages into execution without dropping balls.
+**Core hypothesis:** email is high-frequency, high-fragmentation work, and the “cost” isn’t reading, it’s turning messages into execution without dropping balls.
 
 **Built in:** a 10-day AI Buildathon, with [Deeksha Sharma](https://www.linkedin.com/in/deekshasharma-pm) · **Stack:** Gmail, n8n, GPT-4o-mini, Lovable, Trello · **Status:** prototype, not deployed
 
@@ -32,9 +32,9 @@ Email summarizers help you read faster; ActionPilot creates execution artifacts 
 
 ### 📡 [Scout](./competitive-intelligence): competitive intelligence as a capability, not a prompt
 
-An always-on intelligence pipeline that continuously finds, filters, verifies and accumulates the few market signals that matter — sending decision-makers a briefing they can trust while building a growing knowledge base of market intelligence.
+An always-on intelligence pipeline that continuously finds, filters, verifies and accumulates the few market signals that matter, sending decision-makers a briefing they can trust while building a growing knowledge base of market intelligence.
 
-The system monitors 30+ competitors continuously — feeds pulled daily, full search sweeps twice a week. In a typical two-week cycle, it processes approximately 2,700 raw articles and reduces them to around 10–15 vetted signals — selected specifically for their relevance to target customers, markets, products and competitive priorities.
+The system monitors 30+ competitors continuously: feeds pulled daily, full search sweeps twice a week. In a typical two-week cycle, it processes approximately 2,700 raw articles and reduces them to around 10–15 vetted signals, selected specifically for their relevance to target customers, markets, products and competitive priorities.
 
 The value is the intelligence infrastructure around the AI: continuous collection, ~99% noise reduction, business-specific relevance, evidence traceability, independent validation, human approval, automated delivery and an intelligence base that compounds over time.
 
@@ -46,7 +46,7 @@ The value is the intelligence infrastructure around the AI: continuous collectio
 
 ---
 
-### 📥 [Digest](./digest) — Turn AI content into experiments you can run at work
+### 📥 [Digest](./digest): Turn AI content into experiments you can run at work
 
 I built Digest because I couldn’t keep up with the AI content I am subscribed to or the articles and videos I saved. The backlog kept growing, and even when I found a useful idea, I rarely tried it on a real task.
 

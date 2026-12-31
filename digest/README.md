@@ -1,4 +1,4 @@
-# Digest — turn what you read into something you can try
+# Digest: turn what you read into something you can try
 
 ## The problem
 

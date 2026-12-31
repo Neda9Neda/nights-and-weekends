@@ -157,7 +157,7 @@ Two people, ten days, both wanting hands-on build time rather than one person co
 | File | What it is |
 |---|---|
 | `AI Product Requirements Document.pdf` | The full PRD: market, personas, prioritised problems, KPIs, non-functional and AI-specific requirements |
-| `AI AGENT PRD — ACTIONPILOT.pdf` | The agent layer: autonomy matrix, tool access, multi-agent design, reasoning loop, exception handling, boundaries |
+| `AI AGENT PRD - ACTIONPILOT.pdf` | The agent layer: autonomy matrix, tool access, multi-agent design, reasoning loop, exception handling, boundaries |
 | `ACTIONPILOT SYSTEM ARCHITECTURE & FLOW.pdf` | System architecture, flow, and why this needs generative AI at all |
 | `workflows/` | The n8n workflow definitions (JSON), importable |
 | `screenshots/` | The review dashboard, an action card, and the Trello board and card it creates |

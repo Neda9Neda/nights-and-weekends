@@ -1,4 +1,4 @@
-# ActionPilot — n8n workflow files
+# ActionPilot: n8n workflow files
 
 Six importable n8n workflows. These are the real files from the build, with every secret and
 instance identifier replaced by a named placeholder, and dead disabled nodes removed.
@@ -48,7 +48,7 @@ Two things that cost us real time and will cost you the same:
   body content and connections on import. The workflow will look right on the canvas and be
   missing half its configuration.
 - **Watch for trailing newlines in expressions.** `{{$json.action_card_id}}\n` fails exact-match
-  lookups with no error — you simply get zero results and no explanation.
+  lookups with no error: you simply get zero results and no explanation.
 
 `WF2`, `WF3` and `WF4` must be **active** for the dashboard to work; production webhooks
 (`/webhook/...`) only respond when the workflow is active, while test webhooks

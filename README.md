@@ -1,4 +1,4 @@
-# Neda Vacheva: product work, in public
+# Neda Vacheva: selected projects 
 
 Hi there, I'm Neda!
 

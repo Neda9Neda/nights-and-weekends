@@ -1,0 +1,495 @@
+{
+  "name": "WF1_IngestExtract",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Purpose:\nCore intelligence layer.\nReceives normalized email input.\nGenerates ActionCard JSON via LLM.\n",
+        "height": 112,
+        "width": 320
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1136,
+        -464
+      ],
+      "typeVersion": 1,
+      "id": "91d3421f-791c-49e2-a72f-7a83802d723c",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8926959c-b447-4b28-b88a-6505c8244097",
+              "name": "Subject",
+              "value": "={{ $json[\"Subject \"] }}",
+              "type": "string"
+            },
+            {
+              "id": "70db2fd3-5cba-4daf-8f6a-353192d697c2",
+              "name": "Sender",
+              "value": "={{ $json.Sender }}",
+              "type": "string"
+            },
+            {
+              "id": "39e3131e-3a8c-4f12-afa7-791cc48fcfb2",
+              "name": "Body",
+              "value": "={{ $json.Body }}",
+              "type": "string"
+            },
+            {
+              "id": "5758b14b-a9eb-4675-953b-15827179153e",
+              "name": "Thread_id",
+              "value": "={{ $json.Thread_id }}",
+              "type": "string"
+            },
+            {
+              "id": "b182a72d-ee00-41b1-a165-bd3882907c66",
+              "name": "Message_id",
+              "value": "={{ $json.Message_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -864,
+        -288
+      ],
+      "id": "4fff04eb-85ff-4a60-b98e-8b4077c11ec0",
+      "name": "Normalize Email Input"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1072,
+        -288
+      ],
+      "id": "9764df17-99aa-462c-a3ff-e22c34fc5882",
+      "name": "Trigger — From Adapter or Test Harness"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"clean_body\": \"{{ $json.Body }}\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -608,
+        -144
+      ],
+      "id": "a6b4cd05-caca-431f-905e-0eeaf04c7a7b",
+      "name": "Clean Email Body"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ab52d97a-7cd4-40ae-b411-05dbc68f9709",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        864,
+        -144
+      ],
+      "id": "b50b4e40-8735-4556-90ad-041111d7d67c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert at extracting structured action requests from emails.\n\nYour job is to analyze emails and extract the key information into a structured JSON format.\n\nYou MUST:\n1. Extract REAL VALUES from the email (not template placeholders)\n2. Return ONLY valid JSON (no markdown, no explanation, no extra text)\n3. Always provide a confidence score based on how clear the request is\n4. Convert any mentioned dates to YYYY-MM-DD format\n5. Extract all action items as a list in the \"steps\" field\n\nJSON Field Definitions:\n- title: The main action needed (max 50 chars, start with action verb like Create, Send, Fix, Update)\n- summary: What needs to happen (1-2 sentences)\n- steps: Array of specific action items\n- owner: Person responsible if mentioned, otherwise null\n- due_date: Date in YYYY-MM-DD format if mentioned, otherwise null\n- confidence: Score 0-1.0 (0.9-1.0 = crystal clear, 0.5-0.8 = somewhat clear, 0.0-0.4 = ambiguous)\n\nExample:\nEmail: \"Please create a login page with email validation by Friday\"\nOutput: {\"title\":\"Create login page\",\"summary\":\"Add login page with email validation by Friday\",\"steps\":[\"Create login component\",\"Add email validation\",\"Test login flow\"],\"owner\":null,\"due_date\":\"2026-02-07\",\"confidence\":0.9}"
+            },
+            {
+              "content": "=Extract this email into ActionCard JSON format.\n\nEmail:\n{{ $node['Clean Email Body'].json.clean_body }}\n\nRETURN ONLY THIS JSON (with actual values filled in, not \"string\"):\n{\n  \"title\": \"THE ACTUAL ACTION TITLE FROM EMAIL\",\n  \"summary\": \"THE ACTUAL SUMMARY FROM EMAIL\",\n  \"steps\": [\"ACTUAL ACTION 1\", \"ACTUAL ACTION 2\"],\n  \"owner\": null or \"ACTUAL PERSON NAME\",\n  \"due_date\": \"YYYY-MM-DD or null\",\n  \"confidence\": 0.0-1.0\n}\n\nRemember:\n- Fill with REAL VALUES from the email\n- Do NOT use the word \"string\" or placeholder text\n- If information is missing, use null\n- Return ONLY the JSON, nothing else"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        -400,
+        -144
+      ],
+      "id": "a9e82f2d-d6f0-4878-8bbf-d04498925437",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ac = $json.parsed_actioncard;\n\n// Validate based on Day 7 schema (no intent field)\nconst isValid =\n  !!ac &&\n  typeof ac.title === \"string\" &&\n  ac.title.length > 0 &&\n  (\n    (Array.isArray(ac.steps) && ac.steps.length > 0) ||\n    (typeof ac.summary === \"string\" && ac.summary.length > 10)\n  );\n\nreturn [{\n  ...$json,\n  is_valid_actioncard: isValid\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        -144
+      ],
+      "id": "29b99259-ae62-4b17-81ad-f5d845d22645",
+      "name": "Compute IsValidActionCard"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================\n// IMPROVED ACTIONCARD PARSER\n// ============================================\n// Purpose: Parse LLM output and extract ActionCard with confidence scoring\n// Input: LLM response (from \"Message a model\" node)\n// Output: Structured ActionCard with validation and confidence scoring\n\n// ============================================\n// STEP 1: Extract text from LLM response\n// ============================================\nconst text =\n  $json.output?.[0]?.content?.[0]?.text ??\n  $json.choices?.[0]?.message?.content ??\n  $json.response?.content ??\n  $json.text;\n\nif (!text) {\n  return [{ parsed_actioncard: null }];\n}\n\n// ============================================\n// STEP 2: Parse JSON with better error handling\n// ============================================\nlet actionCard = null;\n\ntry {\n  // Try to parse as JSON\n  if (typeof text === 'string') {\n    actionCard = JSON.parse(text);\n  } else if (typeof text === 'object') {\n    // Already an object, use directly\n    actionCard = text;\n  } else {\n    return [{ parsed_actioncard: null }];\n  }\n} catch (e) {\n  // JSON parse failed, return null\n  return [{ parsed_actioncard: null }];\n}\n\n// Validate we got an object\nif (!actionCard || typeof actionCard !== 'object') {\n  return [{ parsed_actioncard: null }];\n}\n\n// ============================================\n// STEP 3: Normalize and validate fields\n// ============================================\n\n// Title: must be string or null\nconst title = \n  actionCard.title && typeof actionCard.title === 'string'\n    ? actionCard.title.trim()\n    : null;\n\n// Summary: must be string or null\nconst summary =\n  actionCard.summary && typeof actionCard.summary === 'string'\n    ? actionCard.summary.trim()\n    : null;\n\n// Owner: must be string or null\nconst owner =\n  actionCard.owner && typeof actionCard.owner === 'string'\n    ? actionCard.owner.trim()\n    : null;\n\n// Due Date: validate ISO format (YYYY-MM-DD)\nlet due_date = null;\nif (actionCard.due_date) {\n  const dateStr = String(actionCard.due_date).trim();\n  const dateRegex = /^\\d{4}-\\d{2}-\\d{2}$/;\n  if (dateRegex.test(dateStr)) {\n    // Validate it's a real date\n    const date = new Date(dateStr + 'T00:00:00Z');\n    if (!isNaN(date.getTime())) {\n      due_date = dateStr;\n    }\n  }\n}\n\n// ============================================\n// STEP 4: Normalize steps to array\n// ============================================\nlet steps = [];\n\nif (actionCard.steps) {\n  if (Array.isArray(actionCard.steps)) {\n    // Already an array, filter out empty strings\n    steps = actionCard.steps\n      .map(step => typeof step === 'string' ? step.trim() : String(step).trim())\n      .filter(step => step.length > 0);\n  } else if (typeof actionCard.steps === 'string') {\n    // Single step as string, convert to array\n    const trimmed = actionCard.steps.trim();\n    if (trimmed.length > 0) {\n      steps = [trimmed];\n    }\n  }\n}\n\n// ============================================\n// STEP 5: Calculate confidence score\n// ============================================\nconst calculateConfidence = (title, summary, steps, due_date, owner) => {\n  let score = 0;\n  const fullText = `${title || ''} ${summary || ''} ${steps.join(' ')}`.toLowerCase();\n\n  // Check for title quality\n  if (title && title.length > 5) {\n    const actionVerbs = [\n      'create', 'implement', 'build', 'fix', 'update', 'add', \n      'delete', 'modify', 'design', 'integrate', 'write', 'test',\n      'deploy', 'setup', 'configure', 'develop', 'improve', 'refactor'\n    ];\n    \n    const hasActionVerb = actionVerbs.some(verb => \n      title.toLowerCase().startsWith(verb)\n    );\n    \n    if (hasActionVerb) {\n      score += 0.3;\n    } else {\n      score += 0.15; // Still has title but no action verb\n    }\n  }\n\n  // Check for steps\n  if (Array.isArray(steps) && steps.length > 0) {\n    score += 0.2;\n  }\n\n  // Check for summary\n  if (summary && summary.length > 10) {\n    score += 0.15;\n  }\n\n  // Check for valid due date\n  if (due_date) {\n    score += 0.2;\n  }\n\n  // Check for owner\n  if (owner && owner.length > 0) {\n    score += 0.15;\n  }\n\n  // Penalty for ambiguous language\n  const ambiguousWords = [\n    'stuff', 'thing', 'maybe', 'probably', 'might', 'possibly',\n    'somehow', 'whatever', 'something', 'somehow', 'any', 'various'\n  ];\n  \n  const hasAmbiguous = ambiguousWords.some(word => \n    fullText.includes(word.toLowerCase())\n  );\n  \n  if (hasAmbiguous) {\n    score -= 0.3;\n  }\n\n  // Ensure score is between 0 and 1.0\n  return Math.max(0, Math.min(1, parseFloat(score.toFixed(2))));\n};\n\n// Use LLM-provided confidence if available, otherwise calculate\nlet confidence = null;\n\nif (actionCard.confidence !== undefined && actionCard.confidence !== null) {\n  // LLM provided confidence, use it\n  const llmConfidence = parseFloat(actionCard.confidence);\n  if (!isNaN(llmConfidence)) {\n    confidence = Math.max(0, Math.min(1, llmConfidence));\n  }\n}\n\n// If no LLM confidence, calculate it\nif (confidence === null) {\n  confidence = calculateConfidence(title, summary, steps, due_date, owner);\n}\n\n// ============================================\n// STEP 6: Validate structure\n// ============================================\nconst is_valid = \n  title && \n  title.length > 0 && \n  (steps.length > 0 || (summary && summary.length > 10));\n\n// ============================================\n// STEP 7: Return structured ActionCard\n// ============================================\nconst parsedActionCard = {\n  title: title,\n  summary: summary,\n  steps: steps,\n  owner: owner,\n  due_date: due_date,\n  confidence: confidence,\n  is_valid: is_valid\n};\n\nreturn [{ parsed_actioncard: parsedActionCard }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -48,
+        -144
+      ],
+      "id": "91af93a6-ec81-4b3c-abe6-eb4e247f3944",
+      "name": "Parse ActionCard"
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "action_cards",
+        "columns": {
+          "column": [
+            {
+              "name": "action_card_id"
+            },
+            {
+              "name": "status"
+            },
+            {
+              "name": "parsed_actioncard"
+            },
+            {
+              "name": "raw_llm_output"
+            },
+            {
+              "name": "email_thread_id"
+            },
+            {
+              "name": "email_message_id"
+            },
+            {
+              "name": "created_at",
+              "type": "date"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        -256,
+        128
+      ],
+      "id": "f77881fd-dd30-44dc-a979-d2840a243f37",
+      "name": "DT_Create_ActionCards_Table"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "action_card_id": "={{ $json.action_card_id }}",
+            "status": "=pending",
+            "parsed_actioncard": "={{ JSON.stringify($node['Parse ActionCard'].json.parsed_actioncard) }}",
+            "email_thread_id": "={{ $node['Normalize Email Input'].json.Thread_id }}",
+            "email_message_id": "={{ $node['Normalize Email Input'].json.Message_id }}",
+            "created_at": "={{ new Date().toISOString() }}",
+            "raw_llm_output": "={{ $node['Message a model'].json.output[0].content[0].text }}\n"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action_card_id",
+              "displayName": "action_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "parsed_actioncard",
+              "displayName": "parsed_actioncard",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "raw_llm_output",
+              "displayName": "raw_llm_output",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_thread_id",
+              "displayName": "email_thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_message_id",
+              "displayName": "email_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        -144
+      ],
+      "id": "66325163-c53b-4aaa-a907-69ee238a92fc",
+      "name": "DT_Insert_ActionCard"
+    },
+    {
+      "parameters": {
+        "jsCode": "const timestamp = Date.now();\nconst random = Math.random().toString(36).substring(2, 8).toUpperCase();\nreturn [{ action_card_id: `AC_${timestamp}_${random}` }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        -144
+      ],
+      "id": "44ab785d-9c58-4bfe-9dfd-7869d2cd24b1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "content": "Older parse ActionCard:--const text =\n  $json.output?.[0]?.content?.[0]?.text ??\n  $json.choices?.[0]?.message?.content;\n\nif (!text) {\n  return [{ parsed_actioncard: null }];\n}\n\ntry {\n  return [{ parsed_actioncard: JSON.parse(text) }];\n} catch (e) {\n  return [{ parsed_actioncard: null }];\n}\n"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1312,
+        -32
+      ],
+      "typeVersion": 1,
+      "id": "d05278ce-a739-4af2-bd14-501ff1ae5d0c",
+      "name": "Sticky Note2"
+    }
+  ],
+  "pinData": {
+    "Trigger — From Adapter or Test Harness": [
+      {
+        "json": {
+          "Subject ": "Request for status report",
+          "Sender": "Alex Example <alex@example.com>",
+          "Body": "Hi, Please send me the status report today. Thanks.",
+          "Thread_id": "THREAD_ID_PLACEHOLDER",
+          "Message_id": "MESSAGE_ID_PLACEHOLDER"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Normalize Email Input": {
+      "main": [
+        [
+          {
+            "node": "Clean Email Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger — From Adapter or Test Harness": {
+      "main": [
+        [
+          {
+            "node": "Normalize Email Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Email Body": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Parse ActionCard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute IsValidActionCard": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse ActionCard": {
+      "main": [
+        [
+          {
+            "node": "Compute IsValidActionCard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DT_Create_ActionCards_Table": {
+      "ai_tool": [
+        [
+          {
+            "node": "Message a model",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DT_Insert_ActionCard": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "DT_Insert_ActionCard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}

@@ -1,0 +1,419 @@
+{
+  "name": "WF4_ReviewAPI",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF4: ReviewAPI (Day 8)\n\n**Purpose**: Read-only API for Lovable UI\n\n**Single endpoint:** GET /actionpilot/review\n- No query param → Queue (pending, needs_clarification, failed)\n- With ?action_card_id=X → Detail for that card\n\n**CORS headers** included for cross-origin Lovable requests.\n\n**Write endpoints** (WF2 + WF3) remain unchanged."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -400,
+        -200
+      ],
+      "typeVersion": 1,
+      "id": "sticky-wf4-info",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "actionpilot/review",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "229a914a-0952-4752-bd78-3a02f9582e57",
+      "name": "Webhook",
+      "webhookId": "YOUR_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "extract-action-card-id",
+              "name": "action_card_id",
+              "value": "={{ $json.query.action_card_id || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "extract-params",
+      "name": "Extract Query Params"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-has-id",
+              "leftValue": "={{ $json.action_card_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "if-has-id",
+      "name": "Has action_card_id?"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {},
+        "limit": 100
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        96
+      ],
+      "id": "get-all-cards",
+      "name": "Get All Cards"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst allowedStatuses = ['pending', 'needs_clarification', 'failed'];\n\nconst queue = items\n  .filter(item => allowedStatuses.includes(item.json.status))\n  .map(item => {\n    let parsed = null;\n    try {\n      parsed = typeof item.json.parsed_actioncard === 'string'\n        ? JSON.parse(item.json.parsed_actioncard)\n        : item.json.parsed_actioncard;\n    } catch (e) {\n      parsed = {};\n    }\n\n    return {\n      json: {\n        action_card_id: item.json.action_card_id,\n        title: parsed.title || 'Untitled',\n        due_date: parsed.due_date || null,\n        confidence: parsed.confidence || null,\n        status: item.json.status,\n        created_at: item.json.createdAt || item.json.created_at || null,\n        // Include failure/clarification context for failed and needs_clarification cards\n        failure_reason: item.json.failure_reason || null,\n        clarification_needed_fields: item.json.clarification_needed_fields || null\n      }\n    };\n  })\n  .sort((a, b) => {\n    // Sort: pending first, then needs_clarification, then failed\n    const order = { pending: 0, needs_clarification: 1, failed: 2 };\n    return (order[a.json.status] || 99) - (order[b.json.status] || 99);\n  });\n\n// Return as a single item with the array (so Respond node gets one item)\nreturn [{ json: { ok: true, count: queue.length, cards: queue.map(q => q.json) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        96
+      ],
+      "id": "shape-queue",
+      "name": "Filter & Shape Queue"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1040,
+        96
+      ],
+      "id": "queue-response",
+      "name": "Queue Response"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{ $json.action_card_id.trim() }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        -128
+      ],
+      "id": "get-single-card",
+      "name": "Get Single Card",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-found",
+              "leftValue": "={{ $json.action_card_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        832,
+        -128
+      ],
+      "id": "if-card-found",
+      "name": "If Card Found"
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\n\n// Parse the ActionCard\nlet parsed = null;\ntry {\n  parsed = typeof row.parsed_actioncard === 'string'\n    ? JSON.parse(row.parsed_actioncard)\n    : row.parsed_actioncard;\n} catch (e) {\n  parsed = {};\n}\n\nreturn [{\n  json: {\n    ok: true,\n    action_card_id: row.action_card_id,\n    status: row.status,\n    title: parsed.title || 'Untitled',\n    summary: parsed.summary || '',\n    steps: parsed.steps || [],\n    due_date: parsed.due_date || null,\n    confidence: parsed.confidence || null,\n    // Trello info (if executed)\n    trello_url: row.trello_url || null,\n    trello_card_id: row.trello_card_id || null,\n    executed_at: row.executed_at || null,\n    // Clarification info (if needs_clarification)\n    clarification_needed_fields: row.clarification_needed_fields || null,\n    clarification_draft: row.clarification_draft || null,\n    // Failure info (if failed)\n    failure_reason: row.failure_reason || null,\n    failed_at: row.failed_at || null,\n    // Metadata\n    email_thread_id: row.email_thread_id || null,\n    created_at: row.createdAt || row.created_at || null\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        -192
+      ],
+      "id": "shape-detail",
+      "name": "Shape Detail Response"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1248,
+        -192
+      ],
+      "id": "detail-response",
+      "name": "Detail Response"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'action_card_not_found', requested_action_card_id: $node['Extract Query Params'].json.action_card_id }) }}",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1040,
+        -64
+      ],
+      "id": "not-found-response",
+      "name": "Not Found Response"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Query Params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Query Params": {
+      "main": [
+        [
+          {
+            "node": "Has action_card_id?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has action_card_id?": {
+      "main": [
+        [
+          {
+            "node": "Get Single Card",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get All Cards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Cards": {
+      "main": [
+        [
+          {
+            "node": "Filter & Shape Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Shape Queue": {
+      "main": [
+        [
+          {
+            "node": "Queue Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Single Card": {
+      "main": [
+        [
+          {
+            "node": "If Card Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Card Found": {
+      "main": [
+        [
+          {
+            "node": "Shape Detail Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Found Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Detail Response": {
+      "main": [
+        [
+          {
+            "node": "Detail Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}

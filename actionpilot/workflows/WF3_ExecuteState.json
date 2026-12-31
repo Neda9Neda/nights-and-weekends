@@ -1,0 +1,1344 @@
+{
+  "name": "WF3_ExecuteState",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "approved"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1024,
+        656
+      ],
+      "id": "d05bc97b-9c96-4e03-a445-4232e0557168",
+      "name": "Get row(s)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.trello.com/1/cards",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "YOUR_TRELLO_API_KEY"
+            },
+            {
+              "name": "token",
+              "value": "YOUR_TRELLO_API_TOKEN"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"idList\": \"YOUR_TRELLO_LIST_ID\",\n\n  \"name\": \"Test Title\",\n  \"desc\": \"Test Description\"\n\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -576,
+        656
+      ],
+      "id": "f74a6c64-01b8-40b0-b2fe-e79e8c9a1f80",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.item.json;\nconst actionCard = Array.isArray(rows) ? rows[0] : rows;\n\nif (!actionCard) {\n  return [{ error: \"No ActionCard found\" }];\n}\n\nlet parsed = null;\ntry {\n  parsed = typeof actionCard.parsed_actioncard === 'string'\n    ? JSON.parse(actionCard.parsed_actioncard)\n    : actionCard.parsed_actioncard;\n} catch (e) {\n  return [{ error: `Parse error: ${e.message}` }];\n}\n\nif (!parsed) {\n  return [{ error: \"Failed to parse ActionCard\" }];\n}\n\nreturn [{\n  action_card_id: actionCard.action_card_id,\n  trello_title: parsed.title || \"Untitled Action\",\n  trello_description: parsed.summary || \"\",\n  trello_checklist: parsed.steps || [],\n  trello_due_date: parsed.due_date || null,\n  confidence: parsed.confidence || 0\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -800,
+        656
+      ],
+      "id": "0856eb08-bd3a-46cd-94c0-4ac275e9cc67",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "$node['Code'].json.action_card_id.trim()"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "action_card_id": "={{ $node['Code'].json.action_card_id.trim() }}",
+            "trello_url": "={{ $node['HTTP Request'].json.url }}",
+            "trello_card_id": "={{ $node['HTTP Request'].json.id }}",
+            "executed_at": "={{ new Date().toISOString() }}",
+            "status": "executed"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action_card_id",
+              "displayName": "action_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "parsed_actioncard",
+              "displayName": "parsed_actioncard",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "raw_llm_output",
+              "displayName": "raw_llm_output",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_thread_id",
+              "displayName": "email_thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_message_id",
+              "displayName": "email_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "trello_url",
+              "displayName": "trello_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "trello_card_id",
+              "displayName": "trello_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "executed_at",
+              "displayName": "executed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -352,
+        656
+      ],
+      "id": "7e6cb8c0-665d-4604-98b6-d3cbd98c7da1",
+      "name": "Update row(s)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "extract-action-card-id",
+              "name": "action_card_id_clean",
+              "value": "={{$json.body.action_card_id.trim()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1232,
+        -64
+      ],
+      "id": "cb021f25-5a21-4d15-9618-d866c4cb23ed",
+      "name": "Extract Input"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{$node[\"Extract Input\"].json.action_card_id_clean}}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1024,
+        -64
+      ],
+      "id": "f2e45fff-296c-4201-b617-715699ba7a6c",
+      "name": "Get ActionCard by ID",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-row-found",
+              "leftValue": "={{$json.action_card_id}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -816,
+        -64
+      ],
+      "id": "5028f971-a0c5-4af8-aad5-b50abec11b11",
+      "name": "If Row Found"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: false,\n  error: \"action_card_not_found\",\n  requested_action_card_id: $node[\"Extract Input\"].json.action_card_id_clean\n} }}",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -608,
+        80
+      ],
+      "id": "b13294db-0e97-4ad1-9987-30c199a87381",
+      "name": "Not Found Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-approved",
+              "leftValue": "={{$json.status}}",
+              "rightValue": "approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -608,
+        -192
+      ],
+      "id": "26f84a76-7ff5-4204-8a56-bc85940e0979",
+      "name": "If Status Approved"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: false,\n  error: \"invalid_status_for_execution\",\n  action_card_id: $json.action_card_id,\n  current_status: $json.status,\n  message: \"ActionCard must have status 'approved' to execute. Current status: \" + $json.status\n} }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -400,
+        -64
+      ],
+      "id": "4d1cbf80-04f0-41a8-adae-10505dcde5e0",
+      "name": "Not Approved Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\n\n// Parse the ActionCard\nlet parsed = null;\nlet parseError = null;\n\ntry {\n  parsed = typeof row.parsed_actioncard === 'string'\n    ? JSON.parse(row.parsed_actioncard)\n    : row.parsed_actioncard;\n} catch (e) {\n  parseError = `JSON parse error: ${e.message}`;\n}\n\n// Check for parse failure\nif (!parsed) {\n  return [{\n    action_card_id: row.action_card_id,\n    validation_passed: false,\n    needs_clarification: false,\n    is_failure: true,\n    failure_reason: parseError || \"parsed_actioncard is empty or null\"\n  }];\n}\n\n// Validate required fields\nconst missingFields = [];\n\n// Hard-require: title\nif (!parsed.title || parsed.title.trim() === '') {\n  missingFields.push('title');\n}\n\n// Hard-require: steps OR summary\nconst hasSteps = Array.isArray(parsed.steps) && parsed.steps.length > 0;\nconst hasSummary = parsed.summary && parsed.summary.trim() !== '';\nif (!hasSteps && !hasSummary) {\n  missingFields.push('steps_or_summary');\n}\n\n// If hard-required fields are missing, this is a failure (shouldn't have been approved)\nif (missingFields.length > 0) {\n  return [{\n    action_card_id: row.action_card_id,\n    validation_passed: false,\n    needs_clarification: false,\n    is_failure: true,\n    failure_reason: `Missing required fields: ${missingFields.join(', ')}`\n  }];\n}\n\n// Soft-require: due_date (missing = needs_clarification)\nconst clarificationFields = [];\nif (!parsed.due_date) {\n  clarificationFields.push('due_date');\n}\n\nif (clarificationFields.length > 0) {\n  // Generate clarification draft\n  const clarificationDraft = `Hi,\\n\\nRegarding your request \"${parsed.title}\", I need a bit more information before I can proceed:\\n\\n- When would you like this completed by? (due date)\\n\\nPlease reply with the details.\\n\\nThanks!`;\n  \n  return [{\n    action_card_id: row.action_card_id,\n    validation_passed: false,\n    needs_clarification: true,\n    is_failure: false,\n    clarification_needed_fields: clarificationFields.join(', '),\n    clarification_draft: clarificationDraft,\n    parsed: parsed\n  }];\n}\n\n// All validations passed - prepare Trello card data\nconst stepsText = hasSteps \n  ? parsed.steps.map((s, i) => `${i+1}. ${s}`).join('\\n')\n  : '';\n\nconst description = [\n  parsed.summary || '',\n  stepsText ? `\\n\\nSteps:\\n${stepsText}` : '',\n  parsed.due_date ? `\\n\\nDue: ${parsed.due_date}` : ''\n].filter(Boolean).join('');\n\nreturn [{\n  action_card_id: row.action_card_id,\n  validation_passed: true,\n  needs_clarification: false,\n  is_failure: false,\n  trello_title: parsed.title,\n  trello_description: description,\n  trello_due_date: parsed.due_date || null,\n  parsed: parsed,\n  db_row_id: row.id\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        -320
+      ],
+      "id": "82141ef9-958f-4fd6-bc1a-0d3d443f6d90",
+      "name": "Validate & Parse ActionCard"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-validation-passed",
+              "leftValue": "={{$json.validation_passed}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -192,
+        -320
+      ],
+      "id": "df4d2ed6-8173-4bb3-a68e-01980557c454",
+      "name": "If Validation Passed"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-needs-clarification",
+              "leftValue": "={{$json.needs_clarification}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        16,
+        -192
+      ],
+      "id": "0d9af492-fbaf-4a24-a8d9-b9fbeb32d8c4",
+      "name": "If Needs Clarification"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{$json.action_card_id}}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "needs_clarification",
+            "clarification_needed_fields": "={{$json.clarification_needed_fields}}",
+            "clarification_draft": "={{$json.clarification_draft}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action_card_id",
+              "displayName": "action_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "clarification_needed_fields",
+              "displayName": "clarification_needed_fields",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "clarification_draft",
+              "displayName": "clarification_draft",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        -208
+      ],
+      "id": "d97dc9eb-a913-40b5-afe5-8babc0782d5e",
+      "name": "Update Status: Needs Clarification"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: true,\n  status: \"needs_clarification\",\n  action_card_id: $json.action_card_id,\n  clarification_needed_fields: $node[\"If Needs Clarification\"].json.clarification_needed_fields,\n  clarification_draft: $node[\"If Needs Clarification\"].json.clarification_draft,\n  message: \"ActionCard requires clarification before execution\"\n} }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        528,
+        -208
+      ],
+      "id": "882d9582-9604-48bd-a044-31fad776c2ad",
+      "name": "Clarification Response"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{$json.action_card_id}}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "failed",
+            "failure_reason": "={{$json.failure_reason}}",
+            "failed_at": "={{new Date().toISOString()}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action_card_id",
+              "displayName": "action_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "failure_reason",
+              "displayName": "failure_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "failed_at",
+              "displayName": "failed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        304,
+        -32
+      ],
+      "id": "b13f317d-3986-4f8c-8533-a2d564710b0c",
+      "name": "Update Status: Failed (Validation)"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: false,\n  status: \"failed\",\n  action_card_id: $json.action_card_id,\n  failure_reason: $node[\"If Needs Clarification\"].json.failure_reason,\n  message: \"ActionCard failed validation\"\n} }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        560,
+        -32
+      ],
+      "id": "6adb0806-07cb-415c-9221-e0ed83dc091d",
+      "name": "Failed Validation Response"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.trello.com/1/cards",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "YOUR_TRELLO_API_KEY"
+            },
+            {
+              "name": "token",
+              "value": "YOUR_TRELLO_API_TOKEN"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"idList\": \"YOUR_TRELLO_LIST_ID\",\n  \"name\": {{ JSON.stringify($json.trello_title) }},\n  \"desc\": {{ JSON.stringify($json.trello_description) }}{{ $json.trello_due_date ? ',\\n  \"due\": \"' + $json.trello_due_date + '\"' : '' }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        16,
+        -448
+      ],
+      "id": "2cd23887-5c14-4feb-bb79-9a09cfe3f605",
+      "name": "Create Trello Card",
+      "continueOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-trello-success",
+              "leftValue": "={{$json.id}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        224,
+        -448
+      ],
+      "id": "46676e8b-467f-4130-a788-90cdded7586d",
+      "name": "If Trello Success"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{$node[\"Validate & Parse ActionCard\"].json.action_card_id}}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "executed",
+            "trello_url": "={{$json.url}}",
+            "trello_card_id": "={{$json.id}}",
+            "executed_at": "={{new Date().toISOString()}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action_card_id",
+              "displayName": "action_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "trello_url",
+              "displayName": "trello_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "trello_card_id",
+              "displayName": "trello_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "executed_at",
+              "displayName": "executed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        -576
+      ],
+      "id": "5b046813-f0e5-4af9-b8f6-786a4e1e4975",
+      "name": "Update Status: Executed"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: true,\n  status: \"executed\",\n  action_card_id: $node[\"Validate & Parse ActionCard\"].json.action_card_id,\n  trello_card_id: $node[\"Create Trello Card\"].json.id,\n  trello_url: $node[\"Create Trello Card\"].json.url,\n  message: \"ActionCard executed successfully - Trello card created\"\n} }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        640,
+        -576
+      ],
+      "id": "af7dfd55-2d8b-4f34-aa74-65ff4687db8e",
+      "name": "Success Response"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{$node[\"Validate & Parse ActionCard\"].json.action_card_id}}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "failed",
+            "failure_reason": "=Trello API error: {{$json.error || $json.message || 'Unknown error'}}",
+            "failed_at": "={{new Date().toISOString()}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action_card_id",
+              "displayName": "action_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "failure_reason",
+              "displayName": "failure_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "failed_at",
+              "displayName": "failed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        -384
+      ],
+      "id": "f19cdc59-25d2-43f2-8e6d-30aa257232b7",
+      "name": "Update Status: Failed (Trello)"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: false,\n  status: \"failed\",\n  action_card_id: $node[\"Validate & Parse ActionCard\"].json.action_card_id,\n  failure_reason: \"Trello API error: \" + ($node[\"Create Trello Card\"].json.error || $node[\"Create Trello Card\"].json.message || 'Unknown error'),\n  message: \"Failed to create Trello card\"\n} }}",
+        "options": {
+          "responseCode": 500,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        640,
+        -384
+      ],
+      "id": "a50fbaa5-1040-4a60-9c77-21c3aed9fd8b",
+      "name": "Trello Failed Response"
+    },
+    {
+      "parameters": {
+        "content": "## WF3: ExecuteState (Day 6 Update)\n\n**Purpose**: Execute approved ActionCards by creating Trello cards\n\n**Changes in Day 6**:\n- Accepts action_card_id in request body (deterministic execution)\n- Validates required fields (title, valid JSON, steps OR summary)\n- Treats missing due_date as needs_clarification\n- Handles Trello API failures gracefully\n- Auto-creates new columns on first run\n\n**New columns** (auto-created):\n- failure_reason\n- failed_at\n- clarification_needed_fields\n- clarification_draft",
+        "height": 736,
+        "width": 448
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1968,
+        -320
+      ],
+      "typeVersion": 1,
+      "id": "8e0acb52-4dff-4abf-af7c-a72c4ffd39e8",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "API Key:        YOUR_TRELLO_API_KEY\nAPI Token:      YOUR_TRELLO_API_TOKEN\nBoard ID:       YOUR_TRELLO_BOARD_ID     (long format, for reference)\nBoard ID Alt:   YOUR_BOARD_SHORT_ID                     (short format, for URLs)\nList ID:        YOUR_TRELLO_LIST_ID     (THIS is what we'll use in WF3)",
+        "height": 256,
+        "width": 288
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1728,
+        672
+      ],
+      "typeVersion": 1,
+      "id": "6d5c74e2-706f-4cb6-9f11-a6d1216f2d72",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "/actionpilot/execute",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1440,
+        -64
+      ],
+      "id": "e24fd8c7-47f4-4332-a7b8-0462a740a079",
+      "name": "Webhook1",
+      "webhookId": "YOUR_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "content": "## Test Commands\n\n**Happy path** (approved card with all fields):\n```\ncurl -X POST \"https://your-n8n-instance.example.com/webhook-test/actionpilot/execute\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"action_card_id\":\"AC_TEST_001\"}'\n```\n\n**Card not found**:\n```\ncurl -X POST \"https://your-n8n-instance.example.com/webhook-test/actionpilot/execute\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"action_card_id\":\"NONEXISTENT\"}'\n```",
+        "height": 320,
+        "width": 400
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1728,
+        944
+      ],
+      "typeVersion": 1,
+      "id": "47df4465-0a0e-4815-82c1-3bf55ce1863b",
+      "name": "Sticky Note5"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Get row(s)": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Update row(s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row(s)": {
+      "main": [
+        []
+      ]
+    },
+    "Extract Input": {
+      "main": [
+        [
+          {
+            "node": "Get ActionCard by ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get ActionCard by ID": {
+      "main": [
+        [
+          {
+            "node": "If Row Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Row Found": {
+      "main": [
+        [
+          {
+            "node": "If Status Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Found Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Status Approved": {
+      "main": [
+        [
+          {
+            "node": "Validate & Parse ActionCard",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Approved Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Parse ActionCard": {
+      "main": [
+        [
+          {
+            "node": "If Validation Passed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Validation Passed": {
+      "main": [
+        [
+          {
+            "node": "Create Trello Card",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If Needs Clarification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Needs Clarification": {
+      "main": [
+        [
+          {
+            "node": "Update Status: Needs Clarification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Status: Failed (Validation)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status: Needs Clarification": {
+      "main": [
+        [
+          {
+            "node": "Clarification Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status: Failed (Validation)": {
+      "main": [
+        [
+          {
+            "node": "Failed Validation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Trello Card": {
+      "main": [
+        [
+          {
+            "node": "If Trello Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Trello Success": {
+      "main": [
+        [
+          {
+            "node": "Update Status: Executed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Status: Failed (Trello)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status: Executed": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status: Failed (Trello)": {
+      "main": [
+        [
+          {
+            "node": "Trello Failed Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Extract Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}

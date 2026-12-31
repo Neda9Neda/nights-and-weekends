@@ -1,0 +1,958 @@
+{
+  "name": "WF2_ApproveVerify",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-if-approving",
+              "leftValue": "={{$node[\"Extract Input1\"].json.decision}}",
+              "rightValue": "approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2176,
+        2224
+      ],
+      "id": "1d2dd052-4cb3-4d69-bf82-eda9b57969ef",
+      "name": "If Approving"
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst force = $node[\"Extract Input1\"].json.force;\n\n// If force is true, skip validation\nif (force === true) {\n  return [{\n    ...row,\n    validation_passed: true,\n    forced: true,\n    missing_fields: []\n  }];\n}\n\n// Parse the ActionCard\nlet parsed = null;\nlet parseError = null;\n\ntry {\n  parsed = typeof row.parsed_actioncard === 'string'\n    ? JSON.parse(row.parsed_actioncard)\n    : row.parsed_actioncard;\n} catch (e) {\n  parseError = `JSON parse error: ${e.message}`;\n}\n\n// Check for parse failure\nif (!parsed) {\n  return [{\n    ...row,\n    validation_passed: false,\n    forced: false,\n    missing_fields: ['valid_json'],\n    validation_error: parseError || 'parsed_actioncard is empty or null'\n  }];\n}\n\n// Validate required fields\nconst missingFields = [];\n\n// Hard-require: title\nif (!parsed.title || parsed.title.trim() === '') {\n  missingFields.push('title');\n}\n\n// Hard-require: steps OR summary\nconst hasSteps = Array.isArray(parsed.steps) && parsed.steps.length > 0;\nconst hasSummary = parsed.summary && parsed.summary.trim() !== '';\nif (!hasSteps && !hasSummary) {\n  missingFields.push('steps_or_summary');\n}\n\nreturn [{\n  ...row,\n  validation_passed: missingFields.length === 0,\n  forced: false,\n  missing_fields: missingFields\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1952,
+        2144
+      ],
+      "id": "8ff1a83e-1dc7-4170-ba27-c2d56582fab3",
+      "name": "Validate For Approval"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-validation",
+              "leftValue": "={{$json.validation_passed}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1728,
+        2144
+      ],
+      "id": "d4304722-c500-486c-967c-e27008025c3e",
+      "name": "If Valid For Approval"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: false,\n  error: \"approval_validation_failed\",\n  action_card_id: $json.action_card_id,\n  missing_fields: $json.missing_fields,\n  message: \"Cannot approve: ActionCard is missing required fields. Use force:true to approve anyway.\",\n  hint: \"Missing: \" + $json.missing_fields.join(\", \")\n} }}",
+        "options": {
+          "responseCode": 422,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -1504,
+        2272
+      ],
+      "id": "243c9368-a64b-488e-92b9-227d39ea5b51",
+      "name": "Validation Warning Response"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{$json.action_card_id}}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{$node[\"Extract Input1\"].json.decision}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action_card_id",
+              "displayName": "action_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "parsed_actioncard",
+              "displayName": "parsed_actioncard",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "raw_llm_output",
+              "displayName": "raw_llm_output",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_thread_id",
+              "displayName": "email_thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_message_id",
+              "displayName": "email_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1504,
+        2064
+      ],
+      "id": "67594a3b-a342-47cf-9fcd-925b2445f617",
+      "name": "Update Status (Approved)"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{$json.action_card_id}}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{$node[\"Extract Input1\"].json.decision}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action_card_id",
+              "displayName": "action_card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "parsed_actioncard",
+              "displayName": "parsed_actioncard",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "raw_llm_output",
+              "displayName": "raw_llm_output",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_thread_id",
+              "displayName": "email_thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_message_id",
+              "displayName": "email_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1952,
+        2304
+      ],
+      "id": "5bbead99-3938-470a-98ac-4acdc242d05f",
+      "name": "Update Status (Other)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "resp-ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "resp-message",
+              "name": "message",
+              "value": "=ActionCard status updated to {{ $node[\"Extract Input1\"].json.decision }}",
+              "type": "string"
+            },
+            {
+              "id": "resp-action-card-id",
+              "name": "action_card_id",
+              "value": "={{$json.action_card_id}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-previous-status",
+              "name": "previous_status",
+              "value": "={{$node[\"Get ActionCard1\"].json.status}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-new-status",
+              "name": "new_status",
+              "value": "={{$node[\"Extract Input1\"].json.decision}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-parsed-actioncard",
+              "name": "parsed_actioncard",
+              "value": "={{$node[\"Get ActionCard1\"].json.parsed_actioncard}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-email-thread-id",
+              "name": "email_thread_id",
+              "value": "={{$node[\"Get ActionCard1\"].json.email_thread_id}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-notes",
+              "name": "notes",
+              "value": "={{$node[\"Extract Input1\"].json.notes}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1280,
+        2064
+      ],
+      "id": "bd4e5bb6-6699-41c0-b6ba-ac9e0c87f9df",
+      "name": "Build Response (Approved)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "resp-ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "resp-message",
+              "name": "message",
+              "value": "=ActionCard status updated to {{ $node[\"Extract Input1\"].json.decision }}",
+              "type": "string"
+            },
+            {
+              "id": "resp-action-card-id",
+              "name": "action_card_id",
+              "value": "={{$json.action_card_id}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-previous-status",
+              "name": "previous_status",
+              "value": "={{$node[\"Get ActionCard1\"].json.status}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-new-status",
+              "name": "new_status",
+              "value": "={{$node[\"Extract Input1\"].json.decision}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-parsed-actioncard",
+              "name": "parsed_actioncard",
+              "value": "={{$node[\"Get ActionCard1\"].json.parsed_actioncard}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-email-thread-id",
+              "name": "email_thread_id",
+              "value": "={{$node[\"Get ActionCard1\"].json.email_thread_id}}",
+              "type": "string"
+            },
+            {
+              "id": "resp-notes",
+              "name": "notes",
+              "value": "={{$node[\"Extract Input1\"].json.notes}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1728,
+        2304
+      ],
+      "id": "58ba459a-dadd-45d5-9239-6c48d887884a",
+      "name": "Build Response (Other)"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -1056,
+        2064
+      ],
+      "id": "8e90d323-1c8a-4796-bfd4-a56c94c71de6",
+      "name": "Success Response (Approved)"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -1488,
+        2528
+      ],
+      "id": "4b820759-2bb4-4fd1-a425-5021167846b2",
+      "name": "Success Response (Other)"
+    },
+    {
+      "parameters": {
+        "content": "## WF2: ApproveVerify (Day 6 Update)\n\n**Purpose**: Human-in-the-Loop approval via Webhook API\n\n**Input**: POST with action_card_id + decision + optional force flag\n**Output**: Updated ActionCard with new status\n\n**Decisions**: approved | rejected | needs_clarification\n\n**Day 6 Addition**: Pre-approval validation\n- When approving, checks for required fields (title, valid JSON, steps OR summary)\n- Returns warning if missing fields\n- Use `force: true` to bypass validation",
+        "height": 576
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -3600,
+        2288
+      ],
+      "typeVersion": 1,
+      "id": "9190256f-0b11-4bad-9cfb-1e839c8a84a0",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "actionpilot/approve",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -3296,
+        2368
+      ],
+      "id": "a92edba2-c5ec-402d-a125-f5b6ce491b4f",
+      "name": "Webhook1",
+      "webhookId": "YOUR_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2a936f92-92d5-4c57-8373-1b531bdbe04d",
+              "name": "action_card_id_clean",
+              "value": "={{$json.body.action_card_id.trim()}}",
+              "type": "string"
+            },
+            {
+              "id": "decision-field-001",
+              "name": "decision",
+              "value": "={{$json.body.decision}}",
+              "type": "string"
+            },
+            {
+              "id": "notes-field-001",
+              "name": "notes",
+              "value": "={{$json.body.notes || ''}}",
+              "type": "string"
+            },
+            {
+              "id": "force-field-001",
+              "name": "force",
+              "value": "={{$json.body.force === true}}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -3072,
+        2368
+      ],
+      "id": "615bb864-4cd8-45e2-8d3b-7164673b150d",
+      "name": "Extract Input1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "validate-approved",
+              "leftValue": "={{$json.decision}}",
+              "rightValue": "approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "validate-rejected",
+              "leftValue": "={{$json.decision}}",
+              "rightValue": "rejected",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "validate-needs-clarification",
+              "leftValue": "={{$json.decision}}",
+              "rightValue": "needs_clarification",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2848,
+        2368
+      ],
+      "id": "f1c9de6f-5799-46f8-b3c6-cf5e4700c918",
+      "name": "Validate Decision1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: false,\n  error: \"invalid_decision\",\n  message: \"Decision must be one of: approved, rejected, needs_clarification\",\n  received: $node[\"Extract Input1\"].json.decision\n} }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -2624,
+        2512
+      ],
+      "id": "285ad2ec-ac6e-4501-b969-e6c4a366b13a",
+      "name": "Invalid Decision Response1"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "action_cards",
+          "cachedResultUrl": "/projects/YOUR_N8N_PROJECT_ID/datatables/YOUR_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "action_card_id",
+              "keyValue": "={{$node[\"Extract Input1\"].json.action_card_id_clean}}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -2624,
+        2304
+      ],
+      "id": "12fb9a75-5481-44cb-9f00-dc1ae1b5dcdb",
+      "name": "Get ActionCard1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1875afa6-e3c0-42ae-b88f-d04571dcfc2d",
+              "leftValue": "={{$json.action_card_id}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2400,
+        2304
+      ],
+      "id": "b83ad091-8db8-4f95-ab11-0a27d3a353fb",
+      "name": "If Found1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: false,\n  error: \"action_card_not_found\",\n  requested_action_card_id: $node[\"Extract Input1\"].json.action_card_id_clean\n} }}",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -2176,
+        2448
+      ],
+      "id": "ae070c2c-ab1a-4876-bcee-b20fbaf5e38d",
+      "name": "Not Found Response1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "If Approving": {
+      "main": [
+        [
+          {
+            "node": "Validate For Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Status (Other)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate For Approval": {
+      "main": [
+        [
+          {
+            "node": "If Valid For Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Valid For Approval": {
+      "main": [
+        [
+          {
+            "node": "Update Status (Approved)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation Warning Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status (Approved)": {
+      "main": [
+        [
+          {
+            "node": "Build Response (Approved)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response (Approved)": {
+      "main": [
+        [
+          {
+            "node": "Success Response (Approved)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status (Other)": {
+      "main": [
+        [
+          {
+            "node": "Build Response (Other)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response (Other)": {
+      "main": [
+        [
+          {
+            "node": "Success Response (Other)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Extract Input1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Input1": {
+      "main": [
+        [
+          {
+            "node": "Validate Decision1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Decision1": {
+      "main": [
+        [
+          {
+            "node": "Get ActionCard1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Decision Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get ActionCard1": {
+      "main": [
+        [
+          {
+            "node": "If Found1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Found1": {
+      "main": [
+        [
+          {
+            "node": "If Approving",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Found Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}
